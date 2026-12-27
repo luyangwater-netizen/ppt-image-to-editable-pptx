@@ -1,6 +1,6 @@
 ---
 name: ppt-image-to-editable-pptx
-description: 将一张或多张PPT页面图片、截图、AI生成的幻灯片图片，重建为高保真、可编辑的PowerPoint。适用于中文商务汇报、信息密集型页面、图片型PPT、需要避免文字错行/溢出/失真的转换任务。
+description: 将一张或多张PPT页面图片、截图、AI生成的幻灯片图片，重建为高保真、可编辑的PowerPoint。适用于中文商务汇报、信息密集型页面、图片型PPT，以及排查 Mac PowerPoint 文字边缘加粗、笔画粘连、字体替换、错行或溢出。
 ---
 
 # PPT图片转可编辑PPT技能
@@ -14,7 +14,12 @@ description: 将一张或多张PPT页面图片、截图、AI生成的幻灯片�
 - 保留原图版式，同时让标题、正文、数字、卡片、流程图等能够编辑；
 - 修复以往图片转PPT出现的错行、文字溢出、图形拉伸、版式失真等问题。
 
-**最终目标不是“把图片放进PPT”，也不是“把OCR识别结果全部堆进文本框”，而是以视觉保真为基础，采用混合重建方式，形成真正可用的可编辑PPTX。**
+### Codex 与 WorkBuddy 的执行方式
+
+- 识别任务是重建、只读诊断还是制作校正副本。仅要求排查时，保留原稿，直接进入文字检查并报告证据。重建前按附件顺序核对页码和内容。
+- 在 WorkBuddy 中读取本次任务的附件或指定工作文件夹。若附件只有预览且脚本无法读取，说明需要哪份原文件。处理本地文件时使用任务已获授权的工作目录。
+- 从本文件所在的技能目录定位 `scripts/` 和 `references/`。从任务工作目录执行脚本，脚本路径用绝对路径并加引号，报告、预览和副本写入本次任务的可写目录。先确认 Python 与所需依赖可用。缺少脚本权限或渲染软件时，完成可执行的检查，说明未验证部分。
+- 重建时参考[版式规范](references/workflow-and-layout.md)，字体异常时阅读[文字质量检查](references/typography.md)，交付前核对[检查清单](references/qa-checklist.md)。
 
 ## 2. 核心原则
 
@@ -30,7 +35,7 @@ description: 将一张或多张PPT页面图片、截图、AI生成的幻灯片�
 
 ### 阶段A：输入盘点与页面分析
 
-1. 确认输入文件数量、页面顺序、文件名及来源。
+1. 确认输入文件数量、页面顺序、文件名及来源。用标题、关键数字和图标核对原图与目标页。不同主题不能直接比较。只要求排查时保留原稿，用副本测试。
 2. 逐张检查原图，记录：
    - 页面标题与副标题；
    - 主要文本段落；
@@ -84,7 +89,9 @@ description: 将一张或多张PPT页面图片、截图、AI生成的幻灯片�
 
 #### 文字排版规则
 
-- 中文优先使用 `Microsoft YaHei`；如目标运行环境不具备该字体，可选择稳定的中文无衬线替代字体，并在交付说明中注明。
+- 先选能在目标演示软件中正确生效的字体。简体中文可先试 `Microsoft YaHei`，实测后决定。显式指定东亚和西文字体、文字语言及段落默认样式。不要仅凭系统字体列表判断 PowerPoint 能否正确使用该字体。
+- 正文用常规字重，标题和重点用单一合适字重。原图无轮廓时，不用同色描边或叠放相同文本模拟加粗。文字轮廓和形状轮廓是两项独立设置。检查字符、默认样式和段尾的文字轮廓，保留分隔线及图标边框。
+- 遇到字体或字重差异，先看[文字质量检查](references/typography.md)。先验证一组中英文、数字和密集汉字，再批量应用。
 - 英文和数字应注意字体一致性；产品名、缩写、日期不可拆成多个不必要的文本框。
 - 按语义建立文本框：标题一个框、段落一个框、卡片说明一个框，避免按OCR碎片逐条创建。
 - 重要标签和标题优先设置明确的文本框宽度、字号、对齐方式和换行位置。
@@ -117,8 +124,8 @@ description: 将一张或多张PPT页面图片、截图、AI生成的幻灯片�
 
 推荐流程：
 
-1. 使用LibreOffice将PPTX转为PDF。
-2. 使用PyMuPDF将PDF逐页转为PNG。
+1. 在可用时用目标应用打开最终导出的 PPTX，重新导出 PDF 或 PNG。若以 PowerPoint 为交付环境，优先使用 PowerPoint 实测。LibreOffice 可作辅助，遇到方框、丢字或字体回退时应更换渲染环境并注明局限。
+2. 对导出的 PPTX 运行 `scripts/audit_pptx.py`，检查文字轮廓报告。对 PDF 运行 `scripts/check_rendered_fonts.py`，比对实际字体和预期字体。若只有预览或未取得可解析的 PDF，说明验证范围。按原图宽度渲染，保持宽高比。
 3. 生成所有页面的预览总图（contact sheet）。
 4. 逐页对照原图检查，至少检查：
    - 页面比例与边距；
@@ -130,10 +137,14 @@ description: 将一张或多张PPT页面图片、截图、AI生成的幻灯片�
    - 颜色、线条和页脚是否一致；
    - 原图文字是否有遗漏、重复或被遮挡。
 5. 对问题页面进行局部修正后，重新渲染整套PPT，不能只检查修改的单页。
-6. 对比原图与渲染图。差异较大的区域优先处理：主结构、标题、正文、卡片、图标、装饰。
+6. 将同一页原图与导出结果对齐，先看整体位置，再放大检查密集汉字的字腔、粗体、数字、英文、首尾字和标点。先排除文字描边和字体回退，再考虑调字距、字号、行距或文本框宽度。
 7. 交付前执行结构检查，确保PPTX可打开、媒体文件有效、文本可检索且无对象越界。
 
 ## 4. 失败预防规则
+
+### 生成预览正常，PowerPoint 中笔画粘连或字号观感不同
+
+按[文字质量检查](references/typography.md)检查最终包和目标软件的渲染结果。结构检查、生成器预览和目标软件实测应分别报告。若原图有意使用描边，保留该效果并说明例外。
 
 ### 错行、断行或文字溢出
 
@@ -199,6 +210,19 @@ description: 将一张或多张PPT页面图片、截图、AI生成的幻灯片�
 本技能目录提供：
 
 - `scripts/audit_pptx.py`：检查PPTX页数、原生文本、媒体文件、必要文本和对象越界。
-- `scripts/render_pptx.py`：调用LibreOffice和PyMuPDF渲染页面，并生成预览总图。
+- `scripts/render_pptx.py` 可读取目标软件导出的 PDF，或调用 LibreOffice 生成预览。
+- `scripts/check_text_outline.py` 按页检查字符与默认文字轮廓。
+- `scripts/check_rendered_fonts.py` 按页检查 PDF 中的实际字体。
+- `scripts/remove_text_outline.py` 仅在确认同色轮廓多余时创建指定页去描边的副本，保留原件及所有形状线条。
 
-使用方法见 `references/qa-checklist.md`。
+以下示例用 `SKILL_DIR` 表示本技能的实际目录。将文件名、字体、页码和预览宽度换成本次任务的值。按需执行，Windows 可使用 `py -3`。只有确认选中页的同色描边均为多余且任务包含修复时，才执行最后一条命令。
+
+```bash
+python3 "SKILL_DIR/scripts/check_text_outline.py" "deck.pptx" --slides 1
+python3 "SKILL_DIR/scripts/audit_pptx.py" "deck.pptx" --report "audit.json"
+python3 "SKILL_DIR/scripts/check_rendered_fonts.py" "exported.pdf" --expected "Microsoft YaHei"
+python3 "SKILL_DIR/scripts/render_pptx.py" "deck.pptx" --from-pdf "exported.pdf" --out-dir "preview-01" --width 1672
+python3 "SKILL_DIR/scripts/remove_text_outline.py" "deck.pptx" "comparison.pptx" --slides 1
+```
+
+去描边不会自动修复字体替换。校正后重新检查副本并从副本导出新的 PDF。每轮渲染使用新的输出目录。
